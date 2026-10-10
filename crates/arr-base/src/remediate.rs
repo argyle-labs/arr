@@ -23,6 +23,32 @@ pub fn require_admin(tool: &str, ctx: &ToolCtx) -> Result<()> {
     }
 }
 
+/// Keep the planned items the caller echoed back from the dry run. Execute
+/// with no items is refused while anything is planned; an echoed item no
+/// longer planned is reported in the second list and never acted on.
+pub fn confirm(
+    tool: &str,
+    planned: &[String],
+    items: &[String],
+) -> Result<(Vec<String>, Vec<String>), ArrError> {
+    if items.is_empty() && !planned.is_empty() {
+        return Err(ArrError::Other(format!(
+            "{tool}: execute needs the items from the dry run; re-run without execute and pass them as items"
+        )));
+    }
+    let kept = planned
+        .iter()
+        .filter(|p| items.contains(p))
+        .cloned()
+        .collect();
+    let skipped = items
+        .iter()
+        .filter(|i| !planned.contains(i))
+        .map(|i| format!("skipped {i}: no longer planned"))
+        .collect();
+    Ok((kept, skipped))
+}
+
 pub fn default_torrent_delay() -> i64 {
     60
 }
@@ -51,6 +77,10 @@ pub struct DelayProfileDrift {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DelayProfileSync {
     pub profiles: Vec<DelayProfileDrift>,
+    /// Plan items (`delay_profile <id>`) to echo back as `items` on execute.
+    pub items: Vec<String>,
+    /// Confirmed items no longer planned; not acted on.
+    pub skipped: Vec<String>,
     pub changed: bool,
     pub dry_run: bool,
 }
@@ -88,15 +118,24 @@ pub async fn delay_profile_sync(
     c: &Client,
     min_delay: i64,
     execute: bool,
+    items: &[String],
 ) -> Result<DelayProfileSync, ArrError> {
+    if min_delay < 0 {
+        return Err(ArrError::Other(format!(
+            "torrent_delay_minutes must be 0 or more, got {min_delay}"
+        )));
+    }
     let profiles = c.get_value("/delayprofile").await?;
     let mut out = Vec::new();
     let mut writes = Vec::new();
     for p in profiles.as_array().into_iter().flatten() {
-        let id = p.get("id").and_then(Value::as_i64).unwrap_or(0);
+        // Without an id there is nothing to address a write to.
+        let Some(id) = p.get("id").and_then(Value::as_i64) else {
+            continue;
+        };
         let (want, changes) = desired(p, min_delay);
         if !changes.is_empty() {
-            writes.push((id, want));
+            writes.push((format!("delay_profile {id}"), id, want));
         }
         out.push(DelayProfileDrift {
             id,
@@ -109,27 +148,40 @@ pub async fn delay_profile_sync(
             changes,
         });
     }
-    let changed = execute && !writes.is_empty();
-    if changed {
-        for (id, body) in &writes {
+    let planned: Vec<String> = writes.iter().map(|w| w.0.clone()).collect();
+    let mut skipped = Vec::new();
+    let mut changed = false;
+    if execute {
+        let (kept, s) = confirm("delay_profile.sync", &planned, items)?;
+        skipped = s;
+        let todo: Vec<&(String, i64, Value)> =
+            writes.iter().filter(|w| kept.contains(&w.0)).collect();
+        for (_, id, body) in &todo {
             c.put_value(&format!("/delayprofile/{id}"), body).await?;
         }
-        let after = c.get_value("/delayprofile").await?;
-        let still: Vec<i64> = after
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|p| !desired(p, min_delay).1.is_empty())
-            .filter_map(|p| p.get("id").and_then(Value::as_i64))
-            .collect();
-        if !still.is_empty() {
-            return Err(ArrError::Other(format!(
-                "delay profiles did not take: {still:?}"
-            )));
+        changed = !todo.is_empty();
+        if changed {
+            let done: Vec<i64> = todo.iter().map(|w| w.1).collect();
+            let after = c.get_value("/delayprofile").await?;
+            let still: Vec<i64> = after
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|p| !desired(p, min_delay).1.is_empty())
+                .filter_map(|p| p.get("id").and_then(Value::as_i64))
+                .filter(|id| done.contains(id))
+                .collect();
+            if !still.is_empty() {
+                return Err(ArrError::Other(format!(
+                    "delay profiles did not take: {still:?}"
+                )));
+            }
         }
     }
     Ok(DelayProfileSync {
         profiles: out,
+        items: planned,
+        skipped,
         changed,
         dry_run: !execute,
     })
@@ -141,8 +193,18 @@ pub async fn delay_profile_sync(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StuckItem {
     pub id: i64,
+    /// Download client id, or `id:<id>` when the record has none.
+    pub download_id: String,
     pub title: String,
     pub reason: String,
+}
+
+impl StuckItem {
+    /// Bound to the download as well as the queue id, so a queue id reused
+    /// for another download after the dry run is not confirmed.
+    pub fn item(&self) -> String {
+        format!("queue {} {}", self.id, self.download_id)
+    }
 }
 
 #[orca_struct]
@@ -164,8 +226,12 @@ pub struct QueueReport {
     /// Library rescans running longer than the threshold. A started command
     /// cannot be cancelled over the API; while one runs, imports wait.
     pub wedged_rescans: Vec<WedgedCommand>,
+    /// Plan items (`queue <id> <downloadId>`) to echo back as `items` on execute.
+    pub items: Vec<String>,
     /// Stuck items removed from the client and blocklisted (execute only).
     pub removed: Vec<i64>,
+    /// Confirmed items no longer planned; not acted on.
+    pub skipped: Vec<String>,
     pub dry_run: bool,
 }
 
@@ -300,8 +366,9 @@ pub fn stuck_items(records: &[Value], now: i64, min_age_min: i64) -> Vec<StuckIt
                 .and_then(Value::as_str)
                 .map(str::to_string)
                 .unwrap_or_else(|| format!("id:{id}"));
-            seen.insert(key).then(|| StuckItem {
+            seen.insert(key.clone()).then(|| StuckItem {
                 id,
+                download_id: key,
                 title: r.get("title").and_then(Value::as_str).unwrap_or("").into(),
                 reason,
             })
@@ -322,13 +389,18 @@ pub async fn queue_report(
     min_age_min: i64,
     now: i64,
     execute: bool,
+    items: &[String],
 ) -> Result<QueueReport, ArrError> {
     let records = queue_records(c).await?;
     let stuck = stuck_items(&records, now, min_age_min);
     let commands = c.get_value("/command").await?;
+    let planned: Vec<String> = stuck.iter().map(StuckItem::item).collect();
     let mut removed = Vec::new();
+    let mut skipped = Vec::new();
     if execute {
-        for s in &stuck {
+        let (kept, s) = confirm("queue.recover", &planned, items)?;
+        skipped = s;
+        for s in stuck.iter().filter(|s| kept.contains(&s.item())) {
             // Blocklisting makes the app search again, where the usenet
             // preference applies. A 404 means it already left the queue.
             match c
@@ -353,7 +425,9 @@ pub async fn queue_report(
             .count(),
         wedged_rescans: wedged_rescans(&commands, now, threshold_min),
         stuck,
+        items: planned,
         removed,
+        skipped,
         dry_run: !execute,
     })
 }
@@ -515,7 +589,7 @@ mod tests {
     async fn delay_profile_dry_run_writes_nothing() {
         let (s, c) =
             arr(json!([{"id": 1, "preferredProtocol": "usenet", "torrentDelay": 0}])).await;
-        let r = delay_profile_sync(&c, 60, false).await.unwrap();
+        let r = delay_profile_sync(&c, 60, false, &[]).await.unwrap();
         assert!(r.dry_run && !r.changed);
         assert_eq!(r.profiles[0].changes.len(), 1);
         assert_eq!(puts(&s).await, 0);
@@ -525,7 +599,9 @@ mod tests {
     async fn delay_profile_execute_verifies_the_write() {
         let (s, c) =
             arr(json!([{"id": 1, "preferredProtocol": "usenet", "torrentDelay": 0}])).await;
-        let err = delay_profile_sync(&c, 60, true).await.unwrap_err();
+        let err = delay_profile_sync(&c, 60, true, &["delay_profile 1".into()])
+            .await
+            .unwrap_err();
         assert!(err.to_string().contains("did not take"), "{err}");
         assert_eq!(puts(&s).await, 1);
     }
@@ -601,11 +677,19 @@ mod tests {
             .unix_seconds();
         let s = queue_server(recs.clone()).await;
         let c = Client::new(crate::Config::new(s.uri(), "k", crate::Flavor::Radarr));
-        let dry = queue_report(&c, 60, 60, now, false).await.unwrap();
+        let dry = queue_report(&c, 60, 60, now, false, &[]).await.unwrap();
         assert_eq!(dry.stuck.len(), 2);
         assert!(dry.removed.is_empty() && deletes(&s).await.is_empty());
-        let done = queue_report(&c, 60, 60, now, true).await.unwrap();
+        assert!(queue_report(&c, 60, 60, now, true, &[]).await.is_err());
+        let stale = "queue 1 OTHER".to_string();
+        let mut items = dry.items.clone();
+        items.push(stale);
+        let done = queue_report(&c, 60, 60, now, true, &items).await.unwrap();
         assert_eq!(done.removed, vec![1]);
+        assert_eq!(
+            done.skipped,
+            vec!["skipped queue 1 OTHER: no longer planned"]
+        );
         let d = deletes(&s).await;
         assert_eq!(d.len(), 2);
         assert!(d[0].starts_with("/api/v3/queue/1?"));
@@ -634,5 +718,45 @@ mod tests {
             .await;
         let c = Client::new(crate::Config::new(s.uri(), "k", crate::Flavor::Radarr));
         assert_eq!(queue_records(&c).await.unwrap().len(), 600);
+    }
+
+    #[tokio::test]
+    async fn delay_sync_confirms_items_skips_idless_and_rejects_negative() {
+        let s = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v3/delayprofile"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([
+                {"id": 1, "preferredProtocol": "torrent", "torrentDelay": 0},
+                {"id": 2, "preferredProtocol": "torrent", "torrentDelay": 0},
+                {"preferredProtocol": "torrent", "torrentDelay": 0}
+            ])))
+            .mount(&s)
+            .await;
+        Mock::given(method("PUT"))
+            .respond_with(ResponseTemplate::new(202).set_body_json(json!({})))
+            .mount(&s)
+            .await;
+        let c = Client::new(crate::Config::new(s.uri(), "k", crate::Flavor::Radarr));
+        assert!(delay_profile_sync(&c, -1, false, &[]).await.is_err());
+        let dry = delay_profile_sync(&c, 60, false, &[]).await.unwrap();
+        assert_eq!(dry.items, vec!["delay_profile 1", "delay_profile 2"]);
+        assert_eq!(dry.profiles.len(), 2);
+        assert!(delay_profile_sync(&c, 60, true, &[]).await.is_err());
+        // Only profile 1 confirmed; the mock still reports drift, so the
+        // re-read flags it, and profile 2 is never written.
+        let err = delay_profile_sync(&c, 60, true, &["delay_profile 1".into()])
+            .await
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("[1]"), "{err}");
+        let puts: Vec<String> = s
+            .received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.method.as_str() == "PUT")
+            .map(|r| r.url.path().to_string())
+            .collect();
+        assert_eq!(puts, vec!["/api/v3/delayprofile/1"]);
     }
 }

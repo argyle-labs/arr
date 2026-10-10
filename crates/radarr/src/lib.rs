@@ -212,10 +212,16 @@ pub struct RadarrDelayProfileSyncArgs {
     #[arg(long)]
     #[serde(default)]
     pub execute: bool,
+    /// Plan items from the dry run to act on (repeatable). Execute acts on
+    /// these only.
+    #[arg(long = "item")]
+    #[serde(default)]
+    pub items: Vec<String>,
 }
 
 /// **Remediation.** Set every delay profile to prefer usenet with at least
-/// `torrent_delay_minutes` before a torrent is grabbed. Verifies the write.
+/// `torrent_delay_minutes` before a torrent is grabbed. Execute writes only
+/// the dry run's `items` echoed back, then verifies the write.
 #[orca_tool(
     domain = "radarr",
     verb = "delay_profile.sync",
@@ -228,10 +234,13 @@ async fn radarr_delay_profile_sync(
 ) -> Result<arr_base::remediate::DelayProfileSync> {
     arr_base::remediate::require_admin("radarr.delay_profile.sync", ctx)?;
     let c = make_client(&args.endpoint).await?;
-    Ok(
-        arr_base::remediate::delay_profile_sync(&c, args.torrent_delay_minutes, args.execute)
-            .await?,
+    Ok(arr_base::remediate::delay_profile_sync(
+        &c,
+        args.torrent_delay_minutes,
+        args.execute,
+        &args.items,
     )
+    .await?)
 }
 
 #[derive(
@@ -258,11 +267,17 @@ pub struct RadarrQueueRecoverArgs {
     #[arg(long)]
     #[serde(default)]
     pub execute: bool,
+    /// Plan items from the dry run to act on (repeatable). Execute acts on
+    /// these only.
+    #[arg(long = "item")]
+    #[serde(default)]
+    pub items: Vec<String>,
 }
 
 /// **Remediation.** Report stuck torrents (one per download, after
 /// `min_age_minutes`), the import backlog and wedged
-/// rescans; with `execute`, remove and blocklist the stuck torrents so the app
+/// rescans; with `execute`, remove and blocklist the stuck torrents named in
+/// the dry run's `items` echoed back, so the app
 /// searches again. A wedged rescan cannot be cancelled over the API.
 #[orca_tool(
     domain = "radarr",
@@ -282,6 +297,7 @@ async fn radarr_queue_recover(
         args.min_age_minutes,
         arr_base::remediate::now_unix(),
         args.execute,
+        &args.items,
     )
     .await?)
 }
@@ -379,6 +395,7 @@ mod admin_gate_tests {
                 endpoint: "e".into(),
                 torrent_delay_minutes: 60,
                 execute: false,
+                items: Vec::new(),
             },
             &ctx(),
         )
@@ -395,6 +412,7 @@ mod admin_gate_tests {
                 wedge_minutes: 60,
                 min_age_minutes: 60,
                 execute: false,
+                items: Vec::new(),
             },
             &ctx(),
         )
