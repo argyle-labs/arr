@@ -9,6 +9,9 @@
 //! - `lidarr.test_indexers` — **remediation.** Re-test every indexer.
 //! - `lidarr.category_collisions` — **detection.** Download-client categories
 //!   shared by more than one registered Lidarr endpoint.
+//! - `lidarr.delay_profile.sync` — **remediation.** Prefer usenet: delay torrents (dry run by default).
+//! - `lidarr.queue.recover` — **remediation.** Stuck torrents, import backlog, wedged rescans (dry run by default).
+//! - `lidarr.root_folders.status` — **detection.** Root folders missing or showing local disk.
 //! - `lidarr.system_status` — app name / version / instance.
 //!
 //! Lidarr speaks `/api/v1` with a `/artist` media model; the [`Flavor`] is
@@ -188,6 +191,134 @@ async fn lidarr_category_collisions(
         instances.push((row.name, client));
     }
     Ok(arr_base::ops::category_report(instances).await)
+}
+
+#[derive(
+    plugin_toolkit::clap::Args,
+    plugin_toolkit::serde::Serialize,
+    plugin_toolkit::serde::Deserialize,
+    plugin_toolkit::schemars::JsonSchema,
+)]
+#[serde(crate = "plugin_toolkit::serde")]
+#[schemars(crate = "plugin_toolkit::schemars")]
+pub struct LidarrDelayProfileSyncArgs {
+    /// Registered endpoint name.
+    pub endpoint: String,
+    /// Minimum torrent delay in minutes, so a usenet release can win first.
+    #[arg(long, default_value_t = 60)]
+    #[serde(default = "arr_base::remediate::default_torrent_delay")]
+    pub torrent_delay_minutes: i64,
+    /// Apply. Omitted, reports drift and changes nothing.
+    #[arg(long)]
+    #[serde(default)]
+    pub execute: bool,
+}
+
+/// **Remediation.** Set every delay profile to prefer usenet with at least
+/// `torrent_delay_minutes` before a torrent is grabbed. Verifies the write.
+#[orca_tool(
+    domain = "lidarr",
+    verb = "delay_profile.sync",
+    role = "admin",
+    execute_gated = false
+)]
+async fn lidarr_delay_profile_sync(
+    args: LidarrDelayProfileSyncArgs,
+    ctx: &ToolCtx,
+) -> Result<arr_base::remediate::DelayProfileSync> {
+    arr_base::remediate::require_admin("lidarr.delay_profile.sync", ctx)?;
+    let c = make_client(&args.endpoint).await?;
+    Ok(
+        arr_base::remediate::delay_profile_sync(&c, args.torrent_delay_minutes, args.execute)
+            .await?,
+    )
+}
+
+#[derive(
+    plugin_toolkit::clap::Args,
+    plugin_toolkit::serde::Serialize,
+    plugin_toolkit::serde::Deserialize,
+    plugin_toolkit::schemars::JsonSchema,
+)]
+#[serde(crate = "plugin_toolkit::serde")]
+#[schemars(crate = "plugin_toolkit::schemars")]
+pub struct LidarrQueueRecoverArgs {
+    /// Registered endpoint name.
+    pub endpoint: String,
+    /// Minutes a rescan may run before it counts as wedged.
+    #[arg(long, default_value_t = 60)]
+    #[serde(default = "arr_base::remediate::default_wedge_minutes")]
+    pub wedge_minutes: i64,
+    /// Remove stuck torrents from the client and blocklist them. Omitted,
+    /// reports only.
+    #[arg(long)]
+    #[serde(default)]
+    pub execute: bool,
+}
+
+/// **Remediation.** Report stuck torrents, the import backlog and wedged
+/// rescans; with `execute`, remove and blocklist the stuck torrents so the app
+/// searches again. A wedged rescan cannot be cancelled over the API.
+#[orca_tool(
+    domain = "lidarr",
+    verb = "queue.recover",
+    role = "admin",
+    execute_gated = false
+)]
+async fn lidarr_queue_recover(
+    args: LidarrQueueRecoverArgs,
+    ctx: &ToolCtx,
+) -> Result<arr_base::remediate::QueueReport> {
+    arr_base::remediate::require_admin("lidarr.queue.recover", ctx)?;
+    let c = make_client(&args.endpoint).await?;
+    Ok(arr_base::remediate::queue_report(
+        &c,
+        args.wedge_minutes,
+        arr_base::remediate::now_unix(),
+        args.execute,
+    )
+    .await?)
+}
+
+#[derive(
+    plugin_toolkit::clap::Args,
+    plugin_toolkit::serde::Serialize,
+    plugin_toolkit::serde::Deserialize,
+    plugin_toolkit::schemars::JsonSchema,
+)]
+#[serde(crate = "plugin_toolkit::serde")]
+#[schemars(crate = "plugin_toolkit::schemars")]
+pub struct LidarrRootFoldersStatusArgs {
+    /// Registered endpoint name.
+    pub endpoint: String,
+    /// Smallest total size, in bytes, a network-backed root may report.
+    #[arg(long)]
+    #[serde(default)]
+    pub min_total_bytes: Option<u64>,
+}
+
+#[derive(
+    plugin_toolkit::serde::Serialize,
+    plugin_toolkit::serde::Deserialize,
+    plugin_toolkit::schemars::JsonSchema,
+)]
+#[serde(crate = "plugin_toolkit::serde")]
+#[schemars(crate = "plugin_toolkit::schemars")]
+pub struct LidarrRootFoldersStatusOutput {
+    pub root_folders: Vec<arr_base::remediate::RootFolderStatus>,
+}
+
+/// **Detection.** Root folders that are missing, or that report local-disk
+/// size because the app started before its network mount.
+#[orca_tool(domain = "lidarr", verb = "root_folders.status")]
+async fn lidarr_root_folders_status(
+    args: LidarrRootFoldersStatusArgs,
+    _ctx: &ToolCtx,
+) -> Result<LidarrRootFoldersStatusOutput> {
+    let c = make_client(&args.endpoint).await?;
+    Ok(LidarrRootFoldersStatusOutput {
+        root_folders: arr_base::remediate::root_folders(&c, args.min_total_bytes).await?,
+    })
 }
 
 #[derive(

@@ -25,6 +25,7 @@
 //! serde/schemars/utils dependency.
 
 pub mod auth;
+pub mod remediate;
 
 use plugin_toolkit::http::{Client as HttpClient, HttpError};
 
@@ -101,12 +102,14 @@ impl Config {
 pub enum ArrError {
     Http(HttpError),
     UnknownFlavor(String),
+    Other(String),
 }
 
 impl std::fmt::Display for ArrError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             ArrError::Http(e) => write!(f, "{e}"),
+            ArrError::Other(s) => write!(f, "{s}"),
             ArrError::UnknownFlavor(s) => write!(
                 f,
                 "unknown arr flavor '{s}' (expected sonarr|radarr|prowlarr|lidarr|readarr)"
@@ -119,7 +122,7 @@ impl std::error::Error for ArrError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             ArrError::Http(e) => Some(e),
-            ArrError::UnknownFlavor(_) => None,
+            ArrError::UnknownFlavor(_) | ArrError::Other(_) => None,
         }
     }
 }
@@ -514,6 +517,43 @@ impl Client {
             .await?;
         resp.json::<Vec<IndexerTestResult>>()
             .map_err(ArrError::Http)
+    }
+
+    /// GET `tail` (under the API prefix) as raw JSON.
+    pub async fn get_value(
+        &self,
+        tail: &str,
+    ) -> Result<plugin_toolkit::serde_json::Value, ArrError> {
+        let resp = self.authed_get(&self.api_path(tail)).await?;
+        resp.json().map_err(ArrError::Http)
+    }
+
+    /// PUT a JSON body to `tail`.
+    pub async fn put_value(
+        &self,
+        tail: &str,
+        body: &plugin_toolkit::serde_json::Value,
+    ) -> Result<(), ArrError> {
+        self.http
+            .put(self.url(&self.api_path(tail)))
+            .header("x-api-key", self.cfg.api_key.as_str())
+            .json(body)
+            .send()
+            .await?;
+        Ok(())
+    }
+
+    /// DELETE `tail` with query parameters.
+    pub async fn delete(&self, tail: &str, query: &[(&str, &str)]) -> Result<(), ArrError> {
+        let mut req = self
+            .http
+            .delete(self.url(&self.api_path(tail)))
+            .header("x-api-key", self.cfg.api_key.as_str());
+        for (k, v) in query {
+            req = req.query(*k, *v);
+        }
+        req.send().await?;
+        Ok(())
     }
 
     fn api_path(&self, tail: &str) -> String {
