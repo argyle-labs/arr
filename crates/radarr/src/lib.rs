@@ -249,6 +249,10 @@ pub struct RadarrQueueRecoverArgs {
     #[arg(long, default_value_t = 60)]
     #[serde(default = "arr_base::remediate::default_wedge_minutes")]
     pub wedge_minutes: i64,
+    /// Minutes a torrent must sit stuck in the queue before it counts.
+    #[arg(long, default_value_t = 60)]
+    #[serde(default = "arr_base::remediate::default_stuck_minutes")]
+    pub min_age_minutes: i64,
     /// Remove stuck torrents from the client and blocklist them. Omitted,
     /// reports only.
     #[arg(long)]
@@ -256,7 +260,8 @@ pub struct RadarrQueueRecoverArgs {
     pub execute: bool,
 }
 
-/// **Remediation.** Report stuck torrents, the import backlog and wedged
+/// **Remediation.** Report stuck torrents (one per download, after
+/// `min_age_minutes`), the import backlog and wedged
 /// rescans; with `execute`, remove and blocklist the stuck torrents so the app
 /// searches again. A wedged rescan cannot be cancelled over the API.
 #[orca_tool(
@@ -274,6 +279,7 @@ async fn radarr_queue_recover(
     Ok(arr_base::remediate::queue_report(
         &c,
         args.wedge_minutes,
+        args.min_age_minutes,
         arr_base::remediate::now_unix(),
         args.execute,
     )
@@ -344,3 +350,57 @@ async fn radarr_system_status(
 }
 
 // TODO: radarr.add_movie — Radarr-specific media tool over `/api/v3/movie`.
+
+#[cfg(test)]
+mod admin_gate_tests {
+    use super::*;
+
+    fn ctx() -> ToolCtx {
+        use plugin_toolkit::contract::config::{Config, Model, Ports};
+        ToolCtx::new(std::sync::Arc::new(Config {
+            anthropic_api_key: None,
+            lmstudio_url: String::new(),
+            ollama_url: String::new(),
+            default_model: Model::LMStudio {
+                id: String::new(),
+                url: String::new(),
+            },
+            app_dir: std::env::temp_dir(),
+            memory_root: std::env::temp_dir(),
+            db_path: std::env::temp_dir().join("orca-arr-test.db"),
+            ports: Ports::default(),
+        }))
+    }
+
+    #[tokio::test]
+    async fn mutating_verbs_refuse_a_dry_run_without_admin() {
+        let err = radarr_delay_profile_sync(
+            RadarrDelayProfileSyncArgs {
+                endpoint: "e".into(),
+                torrent_delay_minutes: 60,
+                execute: false,
+            },
+            &ctx(),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert!(
+            err.to_string().contains("radarr.delay_profile.sync"),
+            "{err}"
+        );
+        let err = radarr_queue_recover(
+            RadarrQueueRecoverArgs {
+                endpoint: "e".into(),
+                wedge_minutes: 60,
+                min_age_minutes: 60,
+                execute: false,
+            },
+            &ctx(),
+        )
+        .await
+        .err()
+        .unwrap();
+        assert!(err.to_string().contains("radarr.queue.recover"), "{err}");
+    }
+}

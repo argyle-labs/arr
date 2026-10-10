@@ -31,6 +31,10 @@ pub fn default_wedge_minutes() -> i64 {
     60
 }
 
+pub fn default_stuck_minutes() -> i64 {
+    60
+}
+
 // ── §1 prefer usenet ────────────────────────────────────────────────────────
 
 #[orca_struct]
@@ -53,9 +57,14 @@ pub struct DelayProfileSync {
 
 /// `torrentDelay` alone does not prefer usenet: with `preferredProtocol` on
 /// torrent, or a zero delay, a torrent is grabbed the moment one appears.
+/// A profile with usenet disabled is left alone: preferring usenet there would
+/// only delay torrents with nothing to wait for.
 fn desired(profile: &Value, min_delay: i64) -> (Value, Vec<String>) {
     let mut want = profile.clone();
     let mut changes = Vec::new();
+    if profile.get("enableUsenet").and_then(Value::as_bool) == Some(false) {
+        return (want, changes);
+    }
     if profile.get("preferredProtocol").and_then(Value::as_str) != Some("usenet") {
         want["preferredProtocol"] = "usenet".into();
         changes.push("preferredProtocol -> usenet".into());
@@ -214,6 +223,7 @@ fn records(queue: &Value) -> Vec<Value> {
         .unwrap_or_default()
 }
 
+#[cfg(test)]
 pub fn import_pending(queue: &Value) -> usize {
     records(queue)
         .iter()
@@ -247,39 +257,100 @@ pub fn wedged_rescans(commands: &Value, now: i64, threshold_min: i64) -> Vec<Wed
         .collect()
 }
 
+/// Every queue record, page by page.
+async fn queue_records(c: &Client) -> Result<Vec<Value>, ArrError> {
+    const PAGE: usize = 500;
+    let mut out = Vec::new();
+    for page in 1.. {
+        let v = c
+            .get_value(&format!("/queue?page={page}&pageSize={PAGE}"))
+            .await?;
+        let batch = records(&v);
+        let total = v
+            .get("totalRecords")
+            .and_then(Value::as_u64)
+            .map(|t| t as usize);
+        let n = batch.len();
+        out.extend(batch);
+        // A bare-array response (older APIs) is unpaged.
+        if n < PAGE || total.is_some_and(|t| out.len() >= t) || v.is_array() {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+/// Stuck items older than `min_age_min`, one per download: a season pack is one
+/// torrent behind many queue records. A record with no `added` time is skipped
+/// rather than guessed young or old.
+pub fn stuck_items(records: &[Value], now: i64, min_age_min: i64) -> Vec<StuckItem> {
+    let mut seen = std::collections::BTreeSet::new();
+    records
+        .iter()
+        .filter_map(|r| {
+            let reason = stuck_reason(r)?;
+            let added = r.get("added").and_then(Value::as_str)?;
+            let t = plugin_toolkit::time::Timestamp::parse_rfc3339(added).ok()?;
+            if (now - t.unix_seconds()) / 60 < min_age_min {
+                return None;
+            }
+            let id = r.get("id")?.as_i64()?;
+            let key = r
+                .get("downloadId")
+                .and_then(Value::as_str)
+                .map(str::to_string)
+                .unwrap_or_else(|| format!("id:{id}"));
+            seen.insert(key).then(|| StuckItem {
+                id,
+                title: r.get("title").and_then(Value::as_str).unwrap_or("").into(),
+                reason,
+            })
+        })
+        .collect()
+}
+
+fn is_not_found(e: &ArrError) -> bool {
+    matches!(
+        e,
+        ArrError::Http(plugin_toolkit::http::HttpError::Status { status: 404, .. })
+    )
+}
+
 pub async fn queue_report(
     c: &Client,
     threshold_min: i64,
+    min_age_min: i64,
     now: i64,
     execute: bool,
 ) -> Result<QueueReport, ArrError> {
-    let queue = c.get_value("/queue?pageSize=1000").await?;
-    let stuck: Vec<StuckItem> = records(&queue)
-        .iter()
-        .filter_map(|r| {
-            Some(StuckItem {
-                id: r.get("id")?.as_i64()?,
-                title: r.get("title").and_then(Value::as_str).unwrap_or("").into(),
-                reason: stuck_reason(r)?,
-            })
-        })
-        .collect();
+    let records = queue_records(c).await?;
+    let stuck = stuck_items(&records, now, min_age_min);
     let commands = c.get_value("/command").await?;
     let mut removed = Vec::new();
     if execute {
         for s in &stuck {
             // Blocklisting makes the app search again, where the usenet
-            // preference applies.
-            c.delete(
-                &format!("/queue/{}", s.id),
-                &[("removeFromClient", "true"), ("blocklist", "true")],
-            )
-            .await?;
-            removed.push(s.id);
+            // preference applies. A 404 means it already left the queue.
+            match c
+                .delete(
+                    &format!("/queue/{}", s.id),
+                    &[("removeFromClient", "true"), ("blocklist", "true")],
+                )
+                .await
+            {
+                Ok(()) => removed.push(s.id),
+                Err(e) if is_not_found(&e) => {}
+                Err(e) => return Err(e),
+            }
         }
     }
     Ok(QueueReport {
-        import_pending: import_pending(&queue),
+        import_pending: records
+            .iter()
+            .filter(|r| {
+                r.get("trackedDownloadState").and_then(Value::as_str) == Some("importPending")
+            })
+            .count(),
         wedged_rescans: wedged_rescans(&commands, now, threshold_min),
         stuck,
         removed,
@@ -293,7 +364,8 @@ pub async fn queue_report(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RootFolderStatus {
     pub path: String,
-    pub accessible: bool,
+    /// Absent when the app did not report it.
+    pub accessible: Option<bool>,
     pub total_bytes: Option<u64>,
     pub problem: Option<String>,
 }
@@ -307,9 +379,11 @@ pub fn assess_root_folders(roots: &Value, min_total_bytes: Option<u64>) -> Vec<R
         .flatten()
         .map(|r| {
             let path = r.get("path").and_then(Value::as_str).unwrap_or("").to_string();
-            let accessible = r.get("accessible").and_then(Value::as_bool).unwrap_or(true);
+            let accessible = r.get("accessible").and_then(Value::as_bool);
             let total = r.get("totalSpace").and_then(Value::as_u64);
-            let problem = if !accessible {
+            let problem = if accessible.is_none() {
+                Some(format!("{path} did not report whether it is accessible; status unknown"))
+            } else if accessible == Some(false) {
                 Some(format!("{path} is missing or not accessible"))
             } else {
                 match (min_total_bytes, total) {
@@ -454,5 +528,111 @@ mod tests {
         let err = delay_profile_sync(&c, 60, true).await.unwrap_err();
         assert!(err.to_string().contains("did not take"), "{err}");
         assert_eq!(puts(&s).await, 1);
+    }
+
+    fn stalled(id: i64, download: &str, added: &str) -> Value {
+        json!({"id": id, "downloadId": download, "protocol": "torrent", "size": 9, "sizeleft": 9,
+               "added": added, "statusMessages": [{"messages": ["stalled with no connections"]}]})
+    }
+
+    #[test]
+    fn stuck_items_need_age_and_dedupe_by_download() {
+        let now = plugin_toolkit::time::Timestamp::parse_rfc3339("2026-10-10T12:00:00Z")
+            .unwrap()
+            .unix_seconds();
+        let recs = vec![
+            stalled(1, "A", "2026-10-10T09:00:00Z"),
+            stalled(2, "A", "2026-10-10T09:00:00Z"),
+            stalled(3, "B", "2026-10-10T11:50:00Z"),
+            json!({"id": 4, "protocol": "torrent", "size": 0, "sizeleft": 5}),
+        ];
+        let s = stuck_items(&recs, now, 60);
+        assert_eq!(s.iter().map(|s| s.id).collect::<Vec<_>>(), vec![1]);
+    }
+
+    async fn queue_server(records: Value) -> MockServer {
+        use wiremock::matchers::query_param;
+        let s = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/v3/queue"))
+            .and(query_param("page", "1"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"totalRecords": 2, "records": records})),
+            )
+            .mount(&s)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v3/command"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!([])))
+            .mount(&s)
+            .await;
+        Mock::given(method("DELETE"))
+            .and(path("/api/v3/queue/1"))
+            .respond_with(ResponseTemplate::new(200))
+            .mount(&s)
+            .await;
+        Mock::given(method("DELETE"))
+            .and(path("/api/v3/queue/2"))
+            .respond_with(ResponseTemplate::new(404))
+            .mount(&s)
+            .await;
+        s
+    }
+
+    async fn deletes(s: &MockServer) -> Vec<String> {
+        s.received_requests()
+            .await
+            .unwrap()
+            .iter()
+            .filter(|r| r.method.as_str() == "DELETE")
+            .map(|r| format!("{}?{}", r.url.path(), r.url.query().unwrap_or("")))
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn queue_recover_dry_run_deletes_nothing_execute_blocklists_and_tolerates_404() {
+        let recs = json!([
+            stalled(1, "A", "2026-10-10T09:00:00Z"),
+            stalled(2, "B", "2026-10-10T09:00:00Z")
+        ]);
+        let now = plugin_toolkit::time::Timestamp::parse_rfc3339("2026-10-10T12:00:00Z")
+            .unwrap()
+            .unix_seconds();
+        let s = queue_server(recs.clone()).await;
+        let c = Client::new(crate::Config::new(s.uri(), "k", crate::Flavor::Radarr));
+        let dry = queue_report(&c, 60, 60, now, false).await.unwrap();
+        assert_eq!(dry.stuck.len(), 2);
+        assert!(dry.removed.is_empty() && deletes(&s).await.is_empty());
+        let done = queue_report(&c, 60, 60, now, true).await.unwrap();
+        assert_eq!(done.removed, vec![1]);
+        let d = deletes(&s).await;
+        assert_eq!(d.len(), 2);
+        assert!(d[0].starts_with("/api/v3/queue/1?"));
+        assert!(
+            d[0].contains("removeFromClient=true") && d[0].contains("blocklist=true"),
+            "{d:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn queue_records_paginate() {
+        use wiremock::matchers::query_param;
+        let s = MockServer::start().await;
+        let page = |n: usize, start: usize| json!({"totalRecords": 600, "records": (start..start + n).map(|i| json!({"id": i})).collect::<Vec<_>>()});
+        Mock::given(method("GET"))
+            .and(path("/api/v3/queue"))
+            .and(query_param("page", "1"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(page(500, 0)))
+            .mount(&s)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/api/v3/queue"))
+            .and(query_param("page", "2"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(page(100, 500)))
+            .mount(&s)
+            .await;
+        let c = Client::new(crate::Config::new(s.uri(), "k", crate::Flavor::Radarr));
+        assert_eq!(queue_records(&c).await.unwrap().len(), 600);
     }
 }
