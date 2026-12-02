@@ -27,6 +27,7 @@
 pub mod auth;
 
 use plugin_toolkit::http::{Client as HttpClient, HttpError};
+use plugin_toolkit::scrub::REDACTED;
 use plugin_toolkit::service::{
     BoxFuture, Routes, Runtime, ServiceBackend, ServiceCapability, ServiceError, ServiceStatus,
     WorkloadSpec,
@@ -81,7 +82,7 @@ impl std::fmt::Debug for Config {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Config")
             .field("base_url", &self.base_url)
-            .field("api_key", &"<redacted>")
+            .field("api_key", &REDACTED)
             .field("flavor", &self.flavor)
             .finish()
     }
@@ -1274,7 +1275,7 @@ mod tests {
     fn config_debug_redacts_the_api_key() {
         let dbg = format!("{:?}", Config::new("http://x", "s3cr3tkey", Flavor::Radarr));
         assert!(
-            !dbg.contains("s3cr3tkey") && dbg.contains("<redacted>"),
+            !dbg.contains("s3cr3tkey") && dbg.contains(REDACTED),
             "{dbg}"
         );
     }
