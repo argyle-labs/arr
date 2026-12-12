@@ -1,5 +1,6 @@
 [package]
 name = "arr-base"
+license = "LicenseRef-PolyForm-Strict-1.0.0"
 version.workspace = true
 edition.workspace = true
 description = "Shared Servarr transport + typed clients for the *arr orca plugins"
