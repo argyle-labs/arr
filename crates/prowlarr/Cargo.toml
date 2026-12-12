@@ -1,5 +1,6 @@
 [package]
 name = "prowlarr"
+license = "LicenseRef-PolyForm-Strict-1.0.0"
 version.workspace = true
 edition.workspace = true
 description = "Prowlarr — indexer manager for the *arr apps (orca plugin)"

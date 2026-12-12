@@ -1,5 +1,6 @@
 [package]
 name = "radarr"
+license = "LicenseRef-PolyForm-Strict-1.0.0"
 version.workspace = true
 edition.workspace = true
 description = "Radarr — movie automation (orca plugin)"

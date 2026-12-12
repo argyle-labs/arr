@@ -1,5 +1,6 @@
 [package]
 name = "readarr"
+license = "LicenseRef-PolyForm-Strict-1.0.0"
 version.workspace = true
 edition.workspace = true
 description = "Readarr — book & audiobook automation (orca plugin)"
