@@ -78,8 +78,12 @@ pub struct ReadarrHealthOutput {
     pub issues: Vec<HealthIssue>,
 }
 
-/// **Detection.** Health issues currently raised by a registered Readarr server.
-#[orca_tool(domain = "readarr", verb = "health")]
+#[orca_tool(
+    id = "01a26b49-c12a-731b-b7ee-899bbf117849",
+    domain = "readarr",
+    verb = "health",
+    description = "**Detection.** Health issues currently raised by a registered Readarr server."
+)]
 async fn readarr_health(args: ReadarrHealthArgs, _ctx: &ToolCtx) -> Result<ReadarrHealthOutput> {
     let issues = arr_base::ops::health(&make_client(&args.endpoint).await?).await?;
     Ok(ReadarrHealthOutput {
@@ -113,8 +117,12 @@ pub struct ReadarrIndexersOutput {
     pub indexers: Vec<Indexer>,
 }
 
-/// Configured indexers on a registered Readarr server.
-#[orca_tool(domain = "readarr", verb = "indexers")]
+#[orca_tool(
+    id = "01a26b49-c12a-798c-9962-2439d3989c44",
+    domain = "readarr",
+    verb = "indexers",
+    description = "Configured indexers on a registered Readarr server."
+)]
 async fn readarr_indexers(
     args: ReadarrIndexersArgs,
     _ctx: &ToolCtx,
@@ -152,9 +160,12 @@ pub struct ReadarrTestIndexersOutput {
     pub results: Vec<IndexerTestResult>,
 }
 
-/// **Remediation.** Re-test every indexer on a registered Readarr server,
-/// clearing stale backoff so recovered indexers are used again immediately.
-#[orca_tool(domain = "readarr", verb = "test_indexers")]
+#[orca_tool(
+    id = "01a26b49-c12a-7513-8ad4-db6279515d6c",
+    domain = "readarr",
+    verb = "test_indexers",
+    description = "**Remediation.** Re-test every indexer on a registered Readarr server, clearing stale backoff so recovered indexers are used again immediately."
+)]
 async fn readarr_test_indexers(
     args: ReadarrTestIndexersArgs,
     _ctx: &ToolCtx,
@@ -181,11 +192,12 @@ async fn readarr_test_indexers(
 #[schemars(crate = "plugin_toolkit::schemars")]
 pub struct ReadarrCategoryCollisionsArgs {}
 
-/// **Detection.** Download-client categories shared by more than one enabled
-/// Readarr endpoint (e.g. a 4K instance on the main instance's category), which
-/// lets one instance import the other's grabs. Read-only. Covers this app's
-/// endpoints only; categories used by other *arr apps are not compared.
-#[orca_tool(domain = "readarr", verb = "category_collisions")]
+#[orca_tool(
+    id = "01a26b49-c12a-72e7-bb70-2242a21deefc",
+    domain = "readarr",
+    verb = "category_collisions",
+    description = "**Detection.** Download-client categories shared by more than one enabled Readarr endpoint (e.g. a 4K instance on the main instance's category), which lets one instance import the other's grabs. Read-only. Covers this app's endpoints only; categories used by other *arr apps are not compared."
+)]
 async fn readarr_category_collisions(
     _args: ReadarrCategoryCollisionsArgs,
     _ctx: &ToolCtx,
@@ -223,10 +235,12 @@ pub struct ReadarrUsenetPreferenceOutput {
     pub gaps: Vec<UsenetPreferenceGap>,
 }
 
-/// **Detection.** Delay profiles that prefer usenet but whose torrent delay
-/// does not exceed the usenet delay, so a torrent is grabbed before a usenet
-/// release has had time to appear. Read-only.
-#[orca_tool(domain = "readarr", verb = "usenet_preference")]
+#[orca_tool(
+    id = "01a26b49-c12a-7423-b988-88eb01911f6e",
+    domain = "readarr",
+    verb = "usenet_preference",
+    description = "**Detection.** Delay profiles that prefer usenet but whose torrent delay does not exceed the usenet delay, so a torrent is grabbed before a usenet release has had time to appear. Read-only."
+)]
 async fn readarr_usenet_preference(
     args: ReadarrUsenetPreferenceArgs,
     _ctx: &ToolCtx,
@@ -248,8 +262,12 @@ pub struct ReadarrSystemStatusArgs {
     pub endpoint: String,
 }
 
-/// App name, version, and instance name from `/system/status`.
-#[orca_tool(domain = "readarr", verb = "system_status")]
+#[orca_tool(
+    id = "01a26b49-c12a-7bdd-80e8-e3781393c56b",
+    domain = "readarr",
+    verb = "system_status",
+    description = "App name, version, and instance name from `/system/status`."
+)]
 async fn readarr_system_status(
     args: ReadarrSystemStatusArgs,
     _ctx: &ToolCtx,

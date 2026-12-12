@@ -81,8 +81,12 @@ pub struct SonarrHealthOutput {
     pub issues: Vec<HealthIssue>,
 }
 
-/// **Detection.** Health issues currently raised by a registered Sonarr server.
-#[orca_tool(domain = "sonarr", verb = "health")]
+#[orca_tool(
+    id = "01a26b49-c12b-7f17-bb97-68f2f9f32a09",
+    domain = "sonarr",
+    verb = "health",
+    description = "**Detection.** Health issues currently raised by a registered Sonarr server."
+)]
 async fn sonarr_health(args: SonarrHealthArgs, _ctx: &ToolCtx) -> Result<SonarrHealthOutput> {
     let issues = arr_base::ops::health(&make_client(&args.endpoint).await?).await?;
     Ok(SonarrHealthOutput {
@@ -116,8 +120,12 @@ pub struct SonarrIndexersOutput {
     pub indexers: Vec<Indexer>,
 }
 
-/// Configured indexers on a registered Sonarr server.
-#[orca_tool(domain = "sonarr", verb = "indexers")]
+#[orca_tool(
+    id = "01a26b49-c12b-77c5-a3e1-5d75c3d85292",
+    domain = "sonarr",
+    verb = "indexers",
+    description = "Configured indexers on a registered Sonarr server."
+)]
 async fn sonarr_indexers(args: SonarrIndexersArgs, _ctx: &ToolCtx) -> Result<SonarrIndexersOutput> {
     let indexers = arr_base::ops::indexers(&make_client(&args.endpoint).await?).await?;
     Ok(SonarrIndexersOutput { indexers })
@@ -152,9 +160,12 @@ pub struct SonarrTestIndexersOutput {
     pub results: Vec<IndexerTestResult>,
 }
 
-/// **Remediation.** Re-test every indexer on a registered Sonarr server,
-/// clearing stale backoff so recovered indexers are used again immediately.
-#[orca_tool(domain = "sonarr", verb = "test_indexers")]
+#[orca_tool(
+    id = "01a26b49-c12b-7a69-a7f8-e594e1180c19",
+    domain = "sonarr",
+    verb = "test_indexers",
+    description = "**Remediation.** Re-test every indexer on a registered Sonarr server, clearing stale backoff so recovered indexers are used again immediately."
+)]
 async fn sonarr_test_indexers(
     args: SonarrTestIndexersArgs,
     _ctx: &ToolCtx,
@@ -181,11 +192,12 @@ async fn sonarr_test_indexers(
 #[schemars(crate = "plugin_toolkit::schemars")]
 pub struct SonarrCategoryCollisionsArgs {}
 
-/// **Detection.** Download-client categories shared by more than one enabled
-/// Sonarr endpoint (e.g. a 4K instance on the main instance's category), which
-/// lets one instance import the other's grabs. Read-only. Covers this app's
-/// endpoints only; categories used by other *arr apps are not compared.
-#[orca_tool(domain = "sonarr", verb = "category_collisions")]
+#[orca_tool(
+    id = "01a26b49-c12b-7ec3-ad88-0650f1154f4d",
+    domain = "sonarr",
+    verb = "category_collisions",
+    description = "**Detection.** Download-client categories shared by more than one enabled Sonarr endpoint (e.g. a 4K instance on the main instance's category), which lets one instance import the other's grabs. Read-only. Covers this app's endpoints only; categories used by other *arr apps are not compared."
+)]
 async fn sonarr_category_collisions(
     _args: SonarrCategoryCollisionsArgs,
     _ctx: &ToolCtx,
@@ -223,10 +235,12 @@ pub struct SonarrUsenetPreferenceOutput {
     pub gaps: Vec<UsenetPreferenceGap>,
 }
 
-/// **Detection.** Delay profiles that prefer usenet but whose torrent delay
-/// does not exceed the usenet delay, so a torrent is grabbed before a usenet
-/// release has had time to appear. Read-only.
-#[orca_tool(domain = "sonarr", verb = "usenet_preference")]
+#[orca_tool(
+    id = "01a26b49-c12b-7fe6-96d8-b1a178d13d77",
+    domain = "sonarr",
+    verb = "usenet_preference",
+    description = "**Detection.** Delay profiles that prefer usenet but whose torrent delay does not exceed the usenet delay, so a torrent is grabbed before a usenet release has had time to appear. Read-only."
+)]
 async fn sonarr_usenet_preference(
     args: SonarrUsenetPreferenceArgs,
     _ctx: &ToolCtx,
@@ -248,8 +262,12 @@ pub struct SonarrSystemStatusArgs {
     pub endpoint: String,
 }
 
-/// App name, version, and instance name from `/system/status`.
-#[orca_tool(domain = "sonarr", verb = "system_status")]
+#[orca_tool(
+    id = "01a26b49-c12b-7fcd-8287-4bd182d8d962",
+    domain = "sonarr",
+    verb = "system_status",
+    description = "App name, version, and instance name from `/system/status`."
+)]
 async fn sonarr_system_status(
     args: SonarrSystemStatusArgs,
     _ctx: &ToolCtx,
@@ -290,10 +308,12 @@ pub struct SonarrStuckQueueOutput {
     pub stuck: Vec<StuckQueueItem>,
 }
 
-/// **Detection.** Queue items older than the threshold whose tracked download
-/// is in warning/error or stuck in importPending/importBlocked/failedPending.
-/// Read-only.
-#[orca_tool(domain = "sonarr", verb = "stuck_queue")]
+#[orca_tool(
+    id = "01a26b49-c12b-7910-a277-1750d2f5b34f",
+    domain = "sonarr",
+    verb = "stuck_queue",
+    description = "**Detection.** Queue items older than the threshold whose tracked download is in warning/error or stuck in importPending/importBlocked/failedPending. Read-only."
+)]
 async fn sonarr_stuck_queue(
     args: SonarrStuckQueueArgs,
     _ctx: &ToolCtx,

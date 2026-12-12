@@ -78,8 +78,12 @@ pub struct LidarrHealthOutput {
     pub issues: Vec<HealthIssue>,
 }
 
-/// **Detection.** Health issues currently raised by a registered Lidarr server.
-#[orca_tool(domain = "lidarr", verb = "health")]
+#[orca_tool(
+    id = "01a26b49-c12a-7118-b105-1563f6ba742b",
+    domain = "lidarr",
+    verb = "health",
+    description = "**Detection.** Health issues currently raised by a registered Lidarr server."
+)]
 async fn lidarr_health(args: LidarrHealthArgs, _ctx: &ToolCtx) -> Result<LidarrHealthOutput> {
     let issues = arr_base::ops::health(&make_client(&args.endpoint).await?).await?;
     Ok(LidarrHealthOutput {
@@ -113,8 +117,12 @@ pub struct LidarrIndexersOutput {
     pub indexers: Vec<Indexer>,
 }
 
-/// Configured indexers on a registered Lidarr server.
-#[orca_tool(domain = "lidarr", verb = "indexers")]
+#[orca_tool(
+    id = "01a26b49-c12a-7184-9633-67d1d78c8e75",
+    domain = "lidarr",
+    verb = "indexers",
+    description = "Configured indexers on a registered Lidarr server."
+)]
 async fn lidarr_indexers(args: LidarrIndexersArgs, _ctx: &ToolCtx) -> Result<LidarrIndexersOutput> {
     let indexers = arr_base::ops::indexers(&make_client(&args.endpoint).await?).await?;
     Ok(LidarrIndexersOutput { indexers })
@@ -149,9 +157,12 @@ pub struct LidarrTestIndexersOutput {
     pub results: Vec<IndexerTestResult>,
 }
 
-/// **Remediation.** Re-test every indexer on a registered Lidarr server,
-/// clearing stale backoff so recovered indexers are used again immediately.
-#[orca_tool(domain = "lidarr", verb = "test_indexers")]
+#[orca_tool(
+    id = "01a26b49-c12b-7943-bb52-69fd1e19412f",
+    domain = "lidarr",
+    verb = "test_indexers",
+    description = "**Remediation.** Re-test every indexer on a registered Lidarr server, clearing stale backoff so recovered indexers are used again immediately."
+)]
 async fn lidarr_test_indexers(
     args: LidarrTestIndexersArgs,
     _ctx: &ToolCtx,
@@ -178,11 +189,12 @@ async fn lidarr_test_indexers(
 #[schemars(crate = "plugin_toolkit::schemars")]
 pub struct LidarrCategoryCollisionsArgs {}
 
-/// **Detection.** Download-client categories shared by more than one enabled
-/// Lidarr endpoint (e.g. a 4K instance on the main instance's category), which
-/// lets one instance import the other's grabs. Read-only. Covers this app's
-/// endpoints only; categories used by other *arr apps are not compared.
-#[orca_tool(domain = "lidarr", verb = "category_collisions")]
+#[orca_tool(
+    id = "01a26b49-c12b-768e-8723-931edab7650c",
+    domain = "lidarr",
+    verb = "category_collisions",
+    description = "**Detection.** Download-client categories shared by more than one enabled Lidarr endpoint (e.g. a 4K instance on the main instance's category), which lets one instance import the other's grabs. Read-only. Covers this app's endpoints only; categories used by other *arr apps are not compared."
+)]
 async fn lidarr_category_collisions(
     _args: LidarrCategoryCollisionsArgs,
     _ctx: &ToolCtx,
@@ -220,10 +232,12 @@ pub struct LidarrUsenetPreferenceOutput {
     pub gaps: Vec<UsenetPreferenceGap>,
 }
 
-/// **Detection.** Delay profiles that prefer usenet but whose torrent delay
-/// does not exceed the usenet delay, so a torrent is grabbed before a usenet
-/// release has had time to appear. Read-only.
-#[orca_tool(domain = "lidarr", verb = "usenet_preference")]
+#[orca_tool(
+    id = "01a26b49-c12b-768b-a680-50f4dfdbd20f",
+    domain = "lidarr",
+    verb = "usenet_preference",
+    description = "**Detection.** Delay profiles that prefer usenet but whose torrent delay does not exceed the usenet delay, so a torrent is grabbed before a usenet release has had time to appear. Read-only."
+)]
 async fn lidarr_usenet_preference(
     args: LidarrUsenetPreferenceArgs,
     _ctx: &ToolCtx,
@@ -245,8 +259,12 @@ pub struct LidarrSystemStatusArgs {
     pub endpoint: String,
 }
 
-/// App name, version, and instance name from `/system/status`.
-#[orca_tool(domain = "lidarr", verb = "system_status")]
+#[orca_tool(
+    id = "01a26b49-c12b-78d3-abe9-4645f8cccba5",
+    domain = "lidarr",
+    verb = "system_status",
+    description = "App name, version, and instance name from `/system/status`."
+)]
 async fn lidarr_system_status(
     args: LidarrSystemStatusArgs,
     _ctx: &ToolCtx,

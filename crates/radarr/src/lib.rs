@@ -80,8 +80,12 @@ pub struct RadarrHealthOutput {
     pub issues: Vec<HealthIssue>,
 }
 
-/// **Detection.** Health issues currently raised by a registered Radarr server.
-#[orca_tool(domain = "radarr", verb = "health")]
+#[orca_tool(
+    id = "01a26b49-c127-7fd2-971c-103555a2670c",
+    domain = "radarr",
+    verb = "health",
+    description = "**Detection.** Health issues currently raised by a registered Radarr server."
+)]
 async fn radarr_health(args: RadarrHealthArgs, _ctx: &ToolCtx) -> Result<RadarrHealthOutput> {
     let issues = arr_base::ops::health(&make_client(&args.endpoint).await?).await?;
     Ok(RadarrHealthOutput {
@@ -115,8 +119,12 @@ pub struct RadarrIndexersOutput {
     pub indexers: Vec<Indexer>,
 }
 
-/// Configured indexers on a registered Radarr server.
-#[orca_tool(domain = "radarr", verb = "indexers")]
+#[orca_tool(
+    id = "01a26b49-c127-7e2d-a727-c672feb50c14",
+    domain = "radarr",
+    verb = "indexers",
+    description = "Configured indexers on a registered Radarr server."
+)]
 async fn radarr_indexers(args: RadarrIndexersArgs, _ctx: &ToolCtx) -> Result<RadarrIndexersOutput> {
     let indexers = arr_base::ops::indexers(&make_client(&args.endpoint).await?).await?;
     Ok(RadarrIndexersOutput { indexers })
@@ -151,9 +159,12 @@ pub struct RadarrTestIndexersOutput {
     pub results: Vec<IndexerTestResult>,
 }
 
-/// **Remediation.** Re-test every indexer on a registered Radarr server,
-/// clearing stale backoff so recovered indexers are used again immediately.
-#[orca_tool(domain = "radarr", verb = "test_indexers")]
+#[orca_tool(
+    id = "01a26b49-c128-7644-af23-ebe48365b792",
+    domain = "radarr",
+    verb = "test_indexers",
+    description = "**Remediation.** Re-test every indexer on a registered Radarr server, clearing stale backoff so recovered indexers are used again immediately."
+)]
 async fn radarr_test_indexers(
     args: RadarrTestIndexersArgs,
     _ctx: &ToolCtx,
@@ -180,11 +191,12 @@ async fn radarr_test_indexers(
 #[schemars(crate = "plugin_toolkit::schemars")]
 pub struct RadarrCategoryCollisionsArgs {}
 
-/// **Detection.** Download-client categories shared by more than one enabled
-/// Radarr endpoint (e.g. a 4K instance on the main instance's category), which
-/// lets one instance import the other's grabs. Read-only. Covers this app's
-/// endpoints only; categories used by other *arr apps are not compared.
-#[orca_tool(domain = "radarr", verb = "category_collisions")]
+#[orca_tool(
+    id = "01a26b49-c128-75d6-a607-8321ec1e2a58",
+    domain = "radarr",
+    verb = "category_collisions",
+    description = "**Detection.** Download-client categories shared by more than one enabled Radarr endpoint (e.g. a 4K instance on the main instance's category), which lets one instance import the other's grabs. Read-only. Covers this app's endpoints only; categories used by other *arr apps are not compared."
+)]
 async fn radarr_category_collisions(
     _args: RadarrCategoryCollisionsArgs,
     _ctx: &ToolCtx,
@@ -222,10 +234,12 @@ pub struct RadarrUsenetPreferenceOutput {
     pub gaps: Vec<UsenetPreferenceGap>,
 }
 
-/// **Detection.** Delay profiles that prefer usenet but whose torrent delay
-/// does not exceed the usenet delay, so a torrent is grabbed before a usenet
-/// release has had time to appear. Read-only.
-#[orca_tool(domain = "radarr", verb = "usenet_preference")]
+#[orca_tool(
+    id = "01a26b49-c128-7fee-9f96-e6bd1bcbca6f",
+    domain = "radarr",
+    verb = "usenet_preference",
+    description = "**Detection.** Delay profiles that prefer usenet but whose torrent delay does not exceed the usenet delay, so a torrent is grabbed before a usenet release has had time to appear. Read-only."
+)]
 async fn radarr_usenet_preference(
     args: RadarrUsenetPreferenceArgs,
     _ctx: &ToolCtx,
@@ -247,8 +261,12 @@ pub struct RadarrSystemStatusArgs {
     pub endpoint: String,
 }
 
-/// App name, version, and instance name from `/system/status`.
-#[orca_tool(domain = "radarr", verb = "system_status")]
+#[orca_tool(
+    id = "01a26b49-c128-7319-9d86-b1813ba5c42a",
+    domain = "radarr",
+    verb = "system_status",
+    description = "App name, version, and instance name from `/system/status`."
+)]
 async fn radarr_system_status(
     args: RadarrSystemStatusArgs,
     _ctx: &ToolCtx,
@@ -289,10 +307,12 @@ pub struct RadarrStuckQueueOutput {
     pub stuck: Vec<StuckQueueItem>,
 }
 
-/// **Detection.** Queue items older than the threshold whose tracked download
-/// is in warning/error or stuck in importPending/importBlocked/failedPending.
-/// Read-only.
-#[orca_tool(domain = "radarr", verb = "stuck_queue")]
+#[orca_tool(
+    id = "01a26b49-c128-7eae-970e-37456d4e8201",
+    domain = "radarr",
+    verb = "stuck_queue",
+    description = "**Detection.** Queue items older than the threshold whose tracked download is in warning/error or stuck in importPending/importBlocked/failedPending. Read-only."
+)]
 async fn radarr_stuck_queue(
     args: RadarrStuckQueueArgs,
     _ctx: &ToolCtx,
