@@ -75,8 +75,12 @@ pub struct ProwlarrHealthOutput {
     pub issues: Vec<HealthIssue>,
 }
 
-/// **Detection.** Health issues currently raised by a registered Prowlarr server.
-#[orca_tool(domain = "prowlarr", verb = "health")]
+#[orca_tool(
+    id = "01a26b49-c127-788c-bf93-a1c13233da52",
+    domain = "prowlarr",
+    verb = "health",
+    description = "**Detection.** Health issues currently raised by a registered Prowlarr server."
+)]
 async fn prowlarr_health(args: ProwlarrHealthArgs, _ctx: &ToolCtx) -> Result<ProwlarrHealthOutput> {
     let issues = arr_base::ops::health(&make_client(&args.endpoint).await?).await?;
     Ok(ProwlarrHealthOutput {
@@ -110,8 +114,12 @@ pub struct ProwlarrIndexersOutput {
     pub indexers: Vec<Indexer>,
 }
 
-/// Configured indexers on a registered Prowlarr server.
-#[orca_tool(domain = "prowlarr", verb = "indexers")]
+#[orca_tool(
+    id = "01a26b49-c127-734a-a00c-e7397fa7db50",
+    domain = "prowlarr",
+    verb = "indexers",
+    description = "Configured indexers on a registered Prowlarr server."
+)]
 async fn prowlarr_indexers(
     args: ProwlarrIndexersArgs,
     _ctx: &ToolCtx,
@@ -146,9 +154,12 @@ pub struct ProwlarrIndexerStatusOutput {
     pub status: Vec<IndexerStatus>,
 }
 
-/// Per-indexer backoff status from Prowlarr's `/indexerstatus`. Rows appear
-/// only for indexers Prowlarr has temporarily disabled after failures.
-#[orca_tool(domain = "prowlarr", verb = "indexer_status")]
+#[orca_tool(
+    id = "01a26b49-c127-7909-b32a-8ae05e930adc",
+    domain = "prowlarr",
+    verb = "indexer_status",
+    description = "Per-indexer backoff status from Prowlarr's `/indexerstatus`. Rows appear only for indexers Prowlarr has temporarily disabled after failures."
+)]
 async fn prowlarr_indexer_status(
     args: ProwlarrIndexerStatusArgs,
     _ctx: &ToolCtx,
@@ -186,9 +197,12 @@ pub struct ProwlarrTestIndexersOutput {
     pub results: Vec<IndexerTestResult>,
 }
 
-/// **Remediation.** Re-test every indexer on a registered Prowlarr server,
-/// clearing stale backoff so recovered indexers are used again immediately.
-#[orca_tool(domain = "prowlarr", verb = "test_indexers")]
+#[orca_tool(
+    id = "01a26b49-c127-7e19-a62f-8d4aac5b6d48",
+    domain = "prowlarr",
+    verb = "test_indexers",
+    description = "**Remediation.** Re-test every indexer on a registered Prowlarr server, clearing stale backoff so recovered indexers are used again immediately."
+)]
 async fn prowlarr_test_indexers(
     args: ProwlarrTestIndexersArgs,
     _ctx: &ToolCtx,
@@ -218,8 +232,12 @@ pub struct ProwlarrSystemStatusArgs {
     pub endpoint: String,
 }
 
-/// App name, version, and instance name from `/system/status`.
-#[orca_tool(domain = "prowlarr", verb = "system_status")]
+#[orca_tool(
+    id = "01a26b49-c127-7925-bda9-ba5e99e9a0a9",
+    domain = "prowlarr",
+    verb = "system_status",
+    description = "App name, version, and instance name from `/system/status`."
+)]
 async fn prowlarr_system_status(
     args: ProwlarrSystemStatusArgs,
     _ctx: &ToolCtx,
