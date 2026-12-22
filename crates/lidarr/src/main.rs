@@ -12,5 +12,5 @@ fn main() -> plugin_toolkit::anyhow::Result<()> {
         .version(env!("CARGO_PKG_VERSION"))
         .tools(["lidarr."])
         .service(arr_base::ArrServiceBackend::new("lidarr", 8686))
-        .serve()
+        .serve(&plugin_toolkit::tool_registry::INVENTORY_DISPATCHER)
 }
