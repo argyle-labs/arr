@@ -12,5 +12,5 @@ fn main() -> plugin_toolkit::anyhow::Result<()> {
         .version(env!("CARGO_PKG_VERSION"))
         .tools(["prowlarr."])
         .service(arr_base::ArrServiceBackend::new("prowlarr", 9696))
-        .serve(&plugin_toolkit::tool_registry::INVENTORY_DISPATCHER)
+        .serve()
 }
