@@ -12,7 +12,7 @@ path = "src/lib.rs"
 
 # arr-base is a plain rlib shared by the per-app plugin crates
 # (sonarr/radarr/prowlarr/lidarr/readarr). It provides the hand-written
-# `Client` transport, result types, `ops`, and the progenitor `flavor!` clients
+# `ArrClient` transport, result types, `ops`, and the progenitor `flavor!` clients
 # codegenned at build time from `specs/<app>.openapi.json` (see `build.rs`).
 [dependencies]
 plugin-toolkit.workspace = true
