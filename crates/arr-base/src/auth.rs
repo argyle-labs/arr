@@ -37,7 +37,7 @@ mod tests {
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
     fn install_crypto() {
-        _ = rustls::crypto::ring::default_provider().install_default();
+        _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     }
 
     #[tokio::test]
@@ -62,8 +62,7 @@ mod tests {
             .await;
         let creds = Credentials::new("scott".into(), "pw".into());
         let base = format!("{}/", server.uri());
-        let session = login_with_password(&base, &creds).await.unwrap();
-        let _ = session.into_inner();
+        assert!(login_with_password(&base, &creds).await.is_ok());
     }
 
     #[tokio::test]
