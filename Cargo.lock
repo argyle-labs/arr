@@ -31,7 +31,7 @@ checksum = "2a4385e2e34eb35d6b3efe798b9eb88096925d87726c0798709bf56d9ed84af3"
 
 [[package]]
 name = "arr-base"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "orca-plugin-toolkit",
  "orca-plugin-toolkit-build",
@@ -1021,7 +1021,7 @@ checksum = "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66"
 
 [[package]]
 name = "lidarr"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "arr-base",
  "orca-plugin-toolkit",
@@ -1724,7 +1724,7 @@ dependencies = [
 
 [[package]]
 name = "prowlarr"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "arr-base",
  "orca-plugin-toolkit",
@@ -1770,7 +1770,7 @@ checksum = "f8dcc9c7d52a811697d2151c701e0d08956f92b0e24136cf4cf27b57a6a0d9bf"
 
 [[package]]
 name = "radarr"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "arr-base",
  "orca-plugin-toolkit",
@@ -1796,7 +1796,7 @@ checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
 name = "readarr"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "arr-base",
  "orca-plugin-toolkit",
@@ -2326,7 +2326,7 @@ dependencies = [
 
 [[package]]
 name = "sonarr"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "arr-base",
  "orca-plugin-toolkit",
