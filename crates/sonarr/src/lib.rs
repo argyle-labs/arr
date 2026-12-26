@@ -25,8 +25,8 @@
 use plugin_toolkit::prelude::*;
 
 use arr_base::{
-    Client, Config, Flavor, HealthIssue, Indexer, IndexerTestResult, StuckQueueItem, SystemStatus,
-    UsenetPreferenceGap,
+    ArrClient, ArrConfig, ArrIndexer, Flavor, HealthIssue, IndexerTestResult, StuckQueueItem,
+    SystemStatus, UsenetPreferenceGap,
 };
 
 #[endpoint_resource(plugin = "sonarr")]
@@ -36,9 +36,9 @@ pub struct SonarrEndpoint {
     pub api_key: String,
 }
 
-/// Resolve a registered Sonarr endpoint to a live [`Client`], picking the
+/// Resolve a registered Sonarr endpoint to a live [`ArrClient`], picking the
 /// first reachable address from the endpoint's fallback list.
-async fn make_client(name: &str) -> Result<Client> {
+async fn make_client(name: &str) -> Result<ArrClient> {
     let row = {
         endpoint_db::get(name)?
             .with_context(|| format!("sonarr endpoint '{name}' not registered"))?
@@ -47,7 +47,7 @@ async fn make_client(name: &str) -> Result<Client> {
         bail!("sonarr endpoint '{name}' is disabled");
     }
     let base_url = route::resolve_reachable(name, &row.routes, false).await?;
-    Ok(Client::new(Config::new(
+    Ok(ArrClient::new(ArrConfig::new(
         base_url,
         row.api_key,
         Flavor::Sonarr,
@@ -117,7 +117,7 @@ pub struct SonarrIndexersArgs {
 #[schemars(crate = "plugin_toolkit::schemars")]
 pub struct SonarrIndexersOutput {
     /// Configured indexers from `/indexer`.
-    pub indexers: Vec<Indexer>,
+    pub indexers: Vec<ArrIndexer>,
 }
 
 #[orca_tool(

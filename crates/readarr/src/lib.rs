@@ -22,7 +22,7 @@
 use plugin_toolkit::prelude::*;
 
 use arr_base::{
-    Client, Config, Flavor, HealthIssue, Indexer, IndexerTestResult, SystemStatus,
+    ArrClient, ArrConfig, ArrIndexer, Flavor, HealthIssue, IndexerTestResult, SystemStatus,
     UsenetPreferenceGap,
 };
 
@@ -33,9 +33,9 @@ pub struct ReadarrEndpoint {
     pub api_key: String,
 }
 
-/// Resolve a registered Readarr endpoint to a live [`Client`], picking the
+/// Resolve a registered Readarr endpoint to a live [`ArrClient`], picking the
 /// first reachable address from the endpoint's fallback list.
-async fn make_client(name: &str) -> Result<Client> {
+async fn make_client(name: &str) -> Result<ArrClient> {
     let row = {
         endpoint_db::get(name)?
             .with_context(|| format!("readarr endpoint '{name}' not registered"))?
@@ -44,7 +44,7 @@ async fn make_client(name: &str) -> Result<Client> {
         bail!("readarr endpoint '{name}' is disabled");
     }
     let base_url = route::resolve_reachable(name, &row.routes, false).await?;
-    Ok(Client::new(Config::new(
+    Ok(ArrClient::new(ArrConfig::new(
         base_url,
         row.api_key,
         Flavor::Readarr,
@@ -114,7 +114,7 @@ pub struct ReadarrIndexersArgs {
 #[schemars(crate = "plugin_toolkit::schemars")]
 pub struct ReadarrIndexersOutput {
     /// Configured indexers from `/indexer`.
-    pub indexers: Vec<Indexer>,
+    pub indexers: Vec<ArrIndexer>,
 }
 
 #[orca_tool(
