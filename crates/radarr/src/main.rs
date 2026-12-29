@@ -9,7 +9,6 @@ use plugin_toolkit::plugin::Plugin;
 use radarr as _;
 fn main() -> plugin_toolkit::anyhow::Result<()> {
     Plugin::named("radarr")
-        .version(env!("CARGO_PKG_VERSION"))
         .tools(["radarr."])
         .service(arr_base::ArrServiceBackend::new("radarr", 7878))
         .serve()
