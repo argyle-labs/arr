@@ -75,18 +75,17 @@ folder; see [radarr-4k.md](docs/radarr-4k.md).
 
 ## With orca
 
-orca loads this cdylib as its own plugin exposing the `radarr.*` tools:
+The plugin registers **no operations of its own** — it implements orca's generic seams, so it appears in the same `service`, `diagnostics` and `media` surfaces as every other app:
 
-```sh
-orca radarr.health <endpoint>          # health issues (typed payload)
-orca radarr.indexers <endpoint>        # configured indexers
-orca radarr.test_indexers <endpoint>   # re-test indexers (clear stale backoff)
-orca radarr.system_status <endpoint>   # app name / version / instance
-```
+- **`service`** — deploy / backup / restore / configure of the radarr instance itself.
+- **`diagnostics`** — `diagnose` reports health issues, unreachable instances, stuck downloads (warning/error or import-pending past 6h), delay profiles that grab torrents before usenet, and download-category collisions between instances. Indexer health issues carry the `test-indexers::<endpoint>` repair (re-test every indexer, clearing stale backoff).
+- **`media`** — the `movies` facet (`downloaded_by`): `list` (monitored titles across every instance), `search` (upstream lookup), `units` (this app's view keyed by external ids, merged with the servers' views).
+
+Endpoints (name, routes, API key as a secret reference) are typed config that orca reconciles into the plugin's endpoint table; there are no endpoint CRUD operations.
 
 ## Layout
 
-- `src/lib.rs` — the `radarr.*` tool surface (pure Rust) over the shared `arr_base` transport.
-- `src/abi_export.rs` — the cdylib FFI export (single `radarr.` namespace).
+- `src/lib.rs` — one `arr_app!` line: the endpoint table and the `APP` value the seams are built from.
+- `src/main.rs` — serves `APP` through `arr_base::serve`.
 - `docs/` — standalone operator notes.
 - `assets/` — plugin icon.

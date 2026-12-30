@@ -73,19 +73,16 @@ None to run. Optionally a [FlareSolverr](https://github.com/FlareSolverr/FlareSo
 
 ## With orca
 
-orca loads this cdylib as its own plugin exposing the `prowlarr.*` tools:
+The plugin registers **no operations of its own** — it implements orca's generic seams, so it appears in the same `service`, `diagnostics` and `media` surfaces as every other app:
 
-```sh
-orca prowlarr.health <endpoint>          # health issues (typed payload)
-orca prowlarr.indexers <endpoint>        # configured indexers
-orca prowlarr.indexer_status <endpoint>  # per-indexer backoff status
-orca prowlarr.test_indexers <endpoint>   # re-test indexers (clear stale backoff)
-orca prowlarr.system_status <endpoint>   # app name / version / instance
-```
+- **`service`** — deploy / backup / restore / configure of the prowlarr instance itself.
+- **`diagnostics`** — `diagnose` reports health issues, unreachable instances, and backed-off indexers. Indexer findings carry the `test-indexers::<endpoint>` repair (re-test every indexer, clearing stale backoff).
+
+Endpoints (name, routes, API key as a secret reference) are typed config that orca reconciles into the plugin's endpoint table; there are no endpoint CRUD operations.
 
 ## Layout
 
-- `src/lib.rs` — the `prowlarr.*` tool surface (pure Rust) over the shared `arr_base` transport; carries the extra `indexer_status` tool.
-- `src/abi_export.rs` — the cdylib FFI export (single `prowlarr.` namespace).
+- `src/lib.rs` — one `arr_app!` line: the endpoint table and the `APP` value the seams are built from.
+- `src/main.rs` — serves `APP` through `arr_base::serve`.
 - `docs/` — standalone operator notes.
 - `assets/` — plugin icon.

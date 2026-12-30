@@ -23,7 +23,6 @@ plugin-toolkit-build.workspace = true
 [dev-dependencies]
 tokio.workspace = true
 wiremock.workspace = true
-rustls.workspace = true
 
 [lints]
 workspace = true
