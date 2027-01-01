@@ -1,15 +1,5 @@
-//! Dynamic (subprocess) entrypoint for the sonarr plugin.
-//!
-//! A `[[bin]]` that owns no runtime and reaches orca only through the socket.
-//! Built with the typed `Plugin` builder; `use sonarr as _` force-links the
-//! crate's `#[orca_tool]` inventory (nothing else in the bin references the
-//! rlib, so without this the linker would dead-strip every tool registration).
 plugin_toolkit::instrument::bootstrap!();
-use plugin_toolkit::plugin::Plugin;
-use sonarr as _;
+
 fn main() -> plugin_toolkit::anyhow::Result<()> {
-    Plugin::named("sonarr")
-        .tools(["sonarr."])
-        .service(arr_base::ArrServiceBackend::new("sonarr", 8989))
-        .serve()
+    arr_base::serve::<arr_base::Sonarr>()
 }

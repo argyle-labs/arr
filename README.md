@@ -7,10 +7,10 @@
 The *arr stack — **one repo, one orca plugin per app**. `arr` is a Cargo
 workspace that builds an independent subprocess plugin for each *arr application;
 orca spawns each on its own over the plugin socket. Every app sits on the shared [`arr-base`](crates/arr-base)
-crate (the Servarr `X-Api-Key` transport + progenitor-generated typed clients),
-so the ~590-line base stays DRY across all of them.
+crate, which implements the core `service` and `diagnostics` seams once for all of them.
+Instances come from the core `instances` resource; the plugins add no API operations.
 
-First-party [orca](https://github.com/argyle-labs/orca) plugins (service-backend).
+First-party [orca](https://github.com/argyle-labs/orca) plugins.
 
 ## Plugins
 
@@ -39,7 +39,7 @@ share one media library and one media/imports folder and use the
 ```
 arr/  (Cargo workspace)
   crates/
-    arr-base/   shared Servarr transport + typed clients (rlib)
+    arr-base/   shared Servarr transport + seams (rlib)
     sonarr/     -> sonarr    (subprocess plugin [[bin]])
     radarr/     -> radarr
     prowlarr/   -> prowlarr
@@ -49,7 +49,7 @@ arr/  (Cargo workspace)
 
 ### Adding an *arr app
 
-1. Drop `specs/<app>.openapi.json` into [`arr-base/specs`](crates/arr-base/specs) and add a `flavor!(<app>)` (+ a `Flavor` variant if it uses the shared Servarr `Client`).
-2. Add a `crates/<app>` subprocess-plugin crate (`[[bin]]` + `serve_tool_plugin!`) depending on `arr-base` with its own tool surface (single `<app>.` namespace).
+1. Add the app to `apps!` and `Flavor` in `arr-base`.
+2. Add a `crates/<app>` bin that calls `arr_base::serve::<App>()`.
 
 Apps that aren't Servarr-shaped live in their own repos rather than this workspace, since they don't share the Servarr `Client` — e.g. [bazarr](https://github.com/argyle-labs/bazarr) and [kapowarr](https://github.com/argyle-labs/kapowarr).

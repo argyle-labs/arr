@@ -73,18 +73,13 @@ Music root folder: `/data/media/music`.
 
 ## With orca
 
-orca loads this cdylib as its own plugin exposing the `lidarr.*` tools:
+The plugin implements core seams only and adds no API operations. Register an instance through the core `instances` resource with a `base_url` and an `api_key` secret reference.
 
-```sh
-orca lidarr.health <endpoint>          # health issues (typed payload)
-orca lidarr.indexers <endpoint>        # configured indexers
-orca lidarr.test_indexers <endpoint>   # re-test indexers (clear stale backoff)
-orca lidarr.system_status <endpoint>   # app name / version / instance
-```
+- `service` status: app name and version from `/system/status`.
+- `diagnostics`: health issues and unreachable instances as findings.
 
 ## Layout
 
-- `src/lib.rs` — the `lidarr.*` tool surface (pure Rust) over the shared `arr_base` transport.
-- `src/abi_export.rs` — the cdylib FFI export (single `lidarr.` namespace).
-- `docs/` — standalone operator notes.
-- `assets/` — plugin icon.
+- `src/main.rs` calls `arr_base::serve::<Lidarr>()`; every seam lives in `arr-base`.
+- `docs/` holds standalone operator notes.
+- `assets/` holds the plugin icon.

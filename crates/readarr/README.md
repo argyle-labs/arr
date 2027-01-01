@@ -75,18 +75,13 @@ Root folders: `/data/media/books` (ebooks) and `/data/media/audiobooks`.
 
 ## With orca
 
-orca loads this cdylib as its own plugin exposing the `readarr.*` tools:
+The plugin implements core seams only and adds no API operations. Register an instance through the core `instances` resource with a `base_url` and an `api_key` secret reference.
 
-```sh
-orca readarr.health <endpoint>          # health issues (typed payload)
-orca readarr.indexers <endpoint>        # configured indexers
-orca readarr.test_indexers <endpoint>   # re-test indexers (clear stale backoff)
-orca readarr.system_status <endpoint>   # app name / version / instance
-```
+- `service` status: app name and version from `/system/status`.
+- `diagnostics`: health issues and unreachable instances as findings.
 
 ## Layout
 
-- `src/lib.rs` — the `readarr.*` tool surface (pure Rust) over the shared `arr_base` transport.
-- `src/abi_export.rs` — the cdylib FFI export (single `readarr.` namespace).
-- `docs/` — standalone operator notes.
-- `assets/` — plugin icon.
+- `src/main.rs` calls `arr_base::serve::<Readarr>()`; every seam lives in `arr-base`.
+- `docs/` holds standalone operator notes.
+- `assets/` holds the plugin icon.

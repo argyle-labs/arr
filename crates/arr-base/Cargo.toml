@@ -3,27 +3,18 @@ name = "arr-base"
 license = "LicenseRef-PolyForm-Strict-1.0.0"
 version.workspace = true
 edition.workspace = true
-description = "Shared Servarr transport + typed clients for the *arr orca plugins"
-build = "build.rs"
+description = "Shared Servarr seams for the *arr orca plugins"
 
 [lib]
 name = "arr_base"
 path = "src/lib.rs"
 
-# arr-base is a plain rlib shared by the per-app plugin crates
-# (sonarr/radarr/prowlarr/lidarr/readarr). It provides the hand-written
-# `ArrClient` transport, result types, `ops`, and the progenitor `flavor!` clients
-# codegenned at build time from `specs/<app>.openapi.json` (see `build.rs`).
 [dependencies]
 plugin-toolkit.workspace = true
-
-[build-dependencies]
-plugin-toolkit-build.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true
 wiremock.workspace = true
-rustls.workspace = true
 
 [lints]
 workspace = true
